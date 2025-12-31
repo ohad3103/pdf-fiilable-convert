@@ -1,0 +1,7 @@
+# PDF Form Filler - CSV Template
+# Fill in your data below. Each row creates one PDF.
+# The 'form_data' column will be used as the filename.
+
+form_data,amount,amount-words,currency,pay-reason,company,shuma,id-number,case-number,street,street-number,city,zipcode,acc-number,bank-name,branch-address,expense-type,rec-name,rec-street,rec-street-number,rec-city,rec-country,rec-acc-number,rec-bank-name,rec-bank-country,rec-bank-city,attached-doc,realtionship-details,relatioship-yes,relatioship-no,prepaid-no,date,name,role
+Example_Form_1,15200,חמש עשרה אלף מאתיים,ש״ח,מסיבת תה,ביזבו בע״מ,רמת גן,514520410,936353705,וולטר מוזס,1,תל אביב,121212,4122526254,לאומי,השרון 20,שירותים מקצועיים,יוסי כהן,רחוב הרצל,10,ירושלים,ישראל,123456,הפועלים,ישראל,תל אביב,חשבונית מס,אין,no,no,no,2024-01-15,אוהד,מנהל
+

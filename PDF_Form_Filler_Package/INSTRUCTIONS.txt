@@ -1,0 +1,85 @@
+==================================================
+📄 PDF FORM FILLER - QUICK START INSTRUCTIONS
+==================================================
+
+STEP 1: EXTRACT FILES
+---------------------
+Extract all files to a folder (e.g., Desktop/PDF_Forms)
+
+
+STEP 2: OPEN TERMINAL
+---------------------
+- Press Command (⌘) + Space
+- Type: Terminal
+- Press Enter
+
+
+STEP 3: GO TO THE FOLDER
+---------------------
+Type this command (adjust path if needed):
+
+    cd ~/Desktop/PDF_Forms
+
+Press Enter
+
+
+STEP 4: RUN SETUP (FIRST TIME ONLY)
+---------------------
+Type these commands:
+
+    chmod +x setup.sh run.sh
+    ./setup.sh
+
+This installs Python libraries (takes 2-3 minutes)
+
+
+STEP 5: PREPARE YOUR DATA
+---------------------
+- Open form_data.csv in Excel or Numbers
+- Fill in your data (one row = one PDF)
+- Save the file
+
+
+STEP 6: GENERATE PDFs
+---------------------
+In Terminal, type:
+
+    ./run.sh
+
+Your PDFs will be in the "filled_forms" folder!
+
+
+==================================================
+EVERY TIME YOU NEED NEW PDFs:
+==================================================
+
+1. Edit form_data.csv with new data
+2. Run: ./run.sh
+3. Get PDFs from filled_forms/ folder
+
+
+==================================================
+TROUBLESHOOTING:
+==================================================
+
+Problem: "Permission denied"
+Solution: chmod +x setup.sh run.sh
+
+Problem: "Python not found"
+Solution: Install from https://www.python.org/downloads/
+         or: brew install python3
+
+Problem: Hebrew not showing
+Solution: Make sure CSV is saved as UTF-8
+
+
+==================================================
+NEED HELP?
+==================================================
+
+Read README.md for detailed instructions
+All files use UTF-8 encoding for Hebrew support
+
+
+Made with ❤️  for easy PDF form filling
+

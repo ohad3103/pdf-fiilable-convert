@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+filled_forms/
+*.pdf
+!adam.pdf
+!adam_fillable.pdf
+pdf_images/
+*.png
+
+# Temporary files
+*.log
+*.tmp
+.cursor/
+terminals/
+
+# CSV data (optional - uncomment if you don't want to commit data)
+# form_data.csv
+# form_data1.csv
+

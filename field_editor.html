@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Field Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1e1e1e;
+            color: #cccccc;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #ffffff;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+        
+        .pdf-viewer {
+            background: #252525;
+            border-radius: 8px;
+            padding: 20px;
+            overflow: auto;
+        }
+        
+        .pdf-container {
+            position: relative;
+            display: inline-block;
+            cursor: crosshair;
+        }
+        
+        .pdf-image {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #3c3c3c;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+        
+        .field-overlay {
+            position: absolute;
+            border: 2px solid #007acc;
+            background: rgba(0, 122, 204, 0.2);
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: white;
+            font-weight: bold;
+            cursor: move;
+            user-select: none;
+        }
+        
+        .field-overlay:hover {
+            border-color: #00d4ff;
+            background: rgba(0, 212, 255, 0.3);
+        }
+        
+        .field-overlay.dragging {
+            opacity: 0.6;
+            z-index: 1000;
+        }
+        
+        .field-overlay.selected {
+            border-color: #ffd700;
+            background: rgba(255, 215, 0, 0.3);
+            border-width: 3px;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        
+        .sidebar {
+            background: #252525;
+            border-radius: 8px;
+            padding: 20px;
+            height: fit-content;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #cccccc;
+            font-size: 13px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 8px 12px;
+            background: #3c3c3c;
+            border: 1px solid #555555;
+            border-radius: 4px;
+            color: #ffffff;
+            font-size: 13px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #007acc;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+        
+        button:hover {
+            background: #005a9e;
+        }
+        
+        button.secondary {
+            background: #2d2d2d;
+        }
+        
+        button.secondary:hover {
+            background: #3c3c3c;
+        }
+        
+        .info {
+            background: #1e3a5f;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 15px;
+            color: #9cdcfe;
+        }
+        
+        .field-list {
+            max-height: 300px;
+            overflow-y: auto;
+            background: #1e1e1e;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .field-item {
+            background: #2d2d2d;
+            padding: 8px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .field-item button {
+            width: auto;
+            padding: 4px 8px;
+            margin: 0;
+            font-size: 11px;
+        }
+        
+        .instructions {
+            background: #2d2d2d;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        
+        .instructions h3 {
+            color: #ffffff;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 5px;
+        }
+        
+        .pdf-info {
+            background: #2d2d2d;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 11px;
+        }
+        
+        .pdf-info div {
+            margin-bottom: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 PDF Field Editor - Click to Add Form Fields</h1>
+        
+        <div class="layout">
+            <div class="pdf-viewer">
+                <div class="pdf-container" id="pdfContainer">
+                    <img src="pdf_images/page_1.png" alt="PDF Page 1" class="pdf-image" id="pdfImage">
+                </div>
+            </div>
+            
+            <div class="sidebar">
+                <div class="instructions">
+                    <h3>How to Use:</h3>
+                    <ol>
+                        <li><strong>Add fields:</strong> Click on the PDF where you want a field</li>
+                        <li>Enter a field name (e.g., "first_name")</li>
+                        <li>Adjust size if needed</li>
+                        <li>Click "Add Field" or press Enter</li>
+                        <li><strong>Edit fields:</strong> Click or double-click any field to edit</li>
+                        <li><strong>Move fields:</strong> Drag any field to reposition</li>
+                        <li>Export code when done</li>
+                    </ol>
+                </div>
+                
+                <div class="pdf-info" id="pdfInfo">
+                    <div><strong>PDF Dimensions:</strong></div>
+                    <div>Width: 595 pt</div>
+                    <div>Height: 842 pt</div>
+                    <div id="mousePos">Click on PDF to start</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="fieldName">Field Name:</label>
+                    <input type="text" id="fieldName" placeholder="e.g., first_name">
+                </div>
+                
+                <div class="form-group">
+                    <label for="fieldType">Field Type:</label>
+                    <select id="fieldType">
+                        <option value="text">Text Field</option>
+                        <option value="checkbox">Checkbox</option>
+                        <option value="multiline">Multiline Text</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="fieldWidth">Width (px):</label>
+                    <input type="number" id="fieldWidth" value="150">
+                </div>
+                
+                <div class="form-group">
+                    <label for="fieldHeight">Height (px):</label>
+                    <input type="number" id="fieldHeight" value="20">
+                </div>
+                
+                <button id="addFieldBtn">Add Field</button>
+                <button class="secondary" id="updateFieldBtn" style="display: none;">Update Field</button>
+                <button class="secondary" id="cancelEditBtn" style="display: none;">Cancel Edit</button>
+                <button class="secondary" id="clearLastBtn">Remove Last Field</button>
+                
+                <h3 style="color: #ffffff; margin: 20px 0 10px 0; font-size: 14px;">Fields Added:</h3>
+                <div class="field-list" id="fieldList">
+                    <div style="color: #888; text-align: center;">No fields yet</div>
+                </div>
+                
+                <button id="exportBtn">📋 Export Python Code</button>
+                <button class="secondary" id="saveConfigBtn">💾 Save Configuration</button>
+                <button class="secondary" id="loadConfigBtn">📂 Load Configuration</button>
+                <input type="file" id="fileInput" accept=".json" style="display: none;">
+                <button class="secondary" id="clearAllBtn">Clear All Fields</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fields = [];
+        let clickPosition = null;
+        let selectedFieldIndex = null;
+        let isEditMode = false;
+        const pdfImage = document.getElementById('pdfImage');
+        const pdfContainer = document.getElementById('pdfContainer');
+        const fieldNameInput = document.getElementById('fieldName');
+        const fieldTypeSelect = document.getElementById('fieldType');
+        const fieldWidthInput = document.getElementById('fieldWidth');
+        const fieldHeightInput = document.getElementById('fieldHeight');
+        const mousePosDiv = document.getElementById('mousePos');
+        const addFieldBtn = document.getElementById('addFieldBtn');
+        const updateFieldBtn = document.getElementById('updateFieldBtn');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+        
+        // PDF dimensions in points (standard PDF units)
+        const PDF_WIDTH_PT = 595;
+        const PDF_HEIGHT_PT = 842;
+        
+        // Track image dimensions
+        let imageWidth = 0;
+        let imageHeight = 0;
+        
+        pdfImage.onload = function() {
+            imageWidth = pdfImage.width;
+            imageHeight = pdfImage.height;
+            console.log(`Image dimensions: ${imageWidth} x ${imageHeight}`);
+            
+            // Load existing fields (converted from your export)
+            loadExistingFields();
+        };
+        
+        function loadExistingFields() {
+            // Your existing fields converted to pixel coordinates
+            // These are the fields you created - positions may need adjustment
+            const existingFields = [
+                { name: "amount", type: "text", pdfX: 427, pdfY: 115, pdfWidth: 110, pdfHeight: 15 },
+                { name: "amount-words", type: "text", pdfX: 158, pdfY: 115, pdfWidth: 256, pdfHeight: 15 },
+                { name: "currency", type: "text", pdfX: 62, pdfY: 115, pdfWidth: 37, pdfHeight: 15 },
+                { name: "pay-reason", type: "multiline", pdfX: 87, pdfY: 141, pdfWidth: 439, pdfHeight: 44 },
+                { name: "company", type: "text", pdfX: 380, pdfY: 248, pdfWidth: 146, pdfHeight: 15 },
+                { name: "shuma", type: "text", pdfX: 269, pdfY: 248, pdfWidth: 73, pdfHeight: 15 },
+                { name: "id-number", type: "text", pdfX: 145, pdfY: 248, pdfWidth: 110, pdfHeight: 15 },
+                { name: "case-number", type: "text", pdfX: 29, pdfY: 248, pdfWidth: 110, pdfHeight: 15 },
+                { name: "street", type: "text", pdfX: 410, pdfY: 277, pdfWidth: 110, pdfHeight: 15 },
+                { name: "street-number", type: "text", pdfX: 270, pdfY: 277, pdfWidth: 37, pdfHeight: 15 },
+                { name: "city", type: "text", pdfX: 129, pdfY: 278, pdfWidth: 110, pdfHeight: 15 },
+                { name: "zipcode", type: "text", pdfX: 63, pdfY: 278, pdfWidth: 37, pdfHeight: 15 },
+                { name: "acc-number", type: "text", pdfX: 417, pdfY: 317, pdfWidth: 110, pdfHeight: 15 },
+                { name: "bank-name", type: "text", pdfX: 298, pdfY: 316, pdfWidth: 110, pdfHeight: 15 },
+                { name: "branch-address", type: "text", pdfX: 75, pdfY: 316, pdfWidth: 183, pdfHeight: 15 }
+            ];
+            
+            // Convert PDF coordinates to pixel coordinates and add to fields array
+            existingFields.forEach(field => {
+                const pixelCoords = pdfToPixelCoords(field.pdfX, field.pdfY);
+                const pixelWidth = Math.round(field.pdfWidth * (imageWidth / PDF_WIDTH_PT));
+                const pixelHeight = Math.round(field.pdfHeight * (imageHeight / PDF_HEIGHT_PT));
+                
+                fields.push({
+                    name: field.name,
+                    type: field.type,
+                    x: field.pdfX,
+                    y: field.pdfY,
+                    width: field.pdfWidth,
+                    height: field.pdfHeight,
+                    pixelX: pixelCoords.x,
+                    pixelY: pixelCoords.y,
+                    pixelWidth: pixelWidth,
+                    pixelHeight: pixelHeight
+                });
+            });
+            
+            renderFields();
+            updateFieldList();
+            console.log(`Loaded ${fields.length} existing fields`);
+        }
+        
+        // Convert pixel coordinates to PDF points
+        function pixelToPdfCoords(pixelX, pixelY) {
+            const scaleX = PDF_WIDTH_PT / imageWidth;
+            const scaleY = PDF_HEIGHT_PT / imageHeight;
+            
+            // In PDF coordinates, Y=0 is at the bottom, so we need to flip it
+            // Also need to account for field height (fields are positioned by bottom-left corner)
+            const pdfX = pixelX * scaleX;
+            const pdfY = PDF_HEIGHT_PT - (pixelY * scaleY);
+            
+            return {
+                x: Math.round(pdfX),
+                y: Math.round(pdfY)
+            };
+        }
+        
+        // Convert PDF points back to pixel coordinates (for verification)
+        function pdfToPixelCoords(pdfX, pdfY) {
+            const scaleX = imageWidth / PDF_WIDTH_PT;
+            const scaleY = imageHeight / PDF_HEIGHT_PT;
+            
+            const pixelX = pdfX * scaleX;
+            const pixelY = (PDF_HEIGHT_PT - pdfY) * scaleY;
+            
+            return {
+                x: Math.round(pixelX),
+                y: Math.round(pixelY)
+            };
+        }
+        
+        // Click on PDF to set position
+        pdfContainer.addEventListener('click', (e) => {
+            const rect = pdfImage.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            clickPosition = { x, y };
+            
+            const pdfCoords = pixelToPdfCoords(x, y);
+            mousePosDiv.innerHTML = `<strong>Last Click:</strong><br>Pixels: (${Math.round(x)}, ${Math.round(y)})<br>PDF: (${pdfCoords.x}, ${pdfCoords.y})`;
+            
+            // Focus on field name input
+            fieldNameInput.focus();
+        });
+        
+        // Track mouse movement
+        pdfContainer.addEventListener('mousemove', (e) => {
+            const rect = pdfImage.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const pdfCoords = pixelToPdfCoords(x, y);
+            mousePosDiv.innerHTML = `<strong>Mouse Position:</strong><br>Pixels: (${Math.round(x)}, ${Math.round(y)})<br>PDF: (${pdfCoords.x}, ${pdfCoords.y})`;
+        });
+        
+        // Add field
+        function addField() {
+            if (isEditMode) {
+                updateField();
+                return;
+            }
+            
+            if (!clickPosition) {
+                alert('Please click on the PDF first to set the field position');
+                return;
+            }
+            
+            const name = fieldNameInput.value.trim();
+            if (!name) {
+                alert('Please enter a field name');
+                fieldNameInput.focus();
+                return;
+            }
+            
+            const type = fieldTypeSelect.value;
+            const width = parseInt(fieldWidthInput.value);
+            const height = parseInt(fieldHeightInput.value);
+            
+            // Convert click position (top-left) to PDF coordinates
+            // For PDF, we need the bottom-left corner, so we add the height
+            const pdfWidth = Math.round(width * (PDF_WIDTH_PT / imageWidth));
+            const pdfHeight = Math.round(height * (PDF_HEIGHT_PT / imageHeight));
+            
+            // Click is at top-left of field, but PDF uses bottom-left
+            const bottomLeftPixelY = clickPosition.y + height;
+            const pdfCoords = pixelToPdfCoords(clickPosition.x, bottomLeftPixelY);
+            
+            const field = {
+                name,
+                type,
+                x: pdfCoords.x,
+                y: pdfCoords.y,
+                width: pdfWidth,
+                height: pdfHeight,
+                pixelX: clickPosition.x,
+                pixelY: clickPosition.y,
+                pixelWidth: width,
+                pixelHeight: height
+            };
+            
+            fields.push(field);
+            renderFields();
+            updateFieldList();
+            
+            // Clear inputs
+            fieldNameInput.value = '';
+            clickPosition = null;
+            fieldNameInput.focus();
+        }
+        
+        document.getElementById('addFieldBtn').addEventListener('click', addField);
+        updateFieldBtn.addEventListener('click', updateField);
+        cancelEditBtn.addEventListener('click', cancelEdit);
+        
+        // Allow Enter key to add field
+        fieldNameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addField();
+            }
+        });
+        
+        // Select field for editing
+        function selectField(index) {
+            selectedFieldIndex = index;
+            isEditMode = true;
+            
+            // Highlight the selected field
+            renderFields();
+            
+            // Load field properties into form
+            const field = fields[index];
+            fieldNameInput.value = field.name;
+            fieldTypeSelect.value = field.type;
+            fieldWidthInput.value = Math.round(field.pixelWidth);
+            fieldHeightInput.value = Math.round(field.pixelHeight);
+            
+            // Show update/cancel buttons, hide add button
+            addFieldBtn.style.display = 'none';
+            updateFieldBtn.style.display = 'block';
+            cancelEditBtn.style.display = 'block';
+            
+            fieldNameInput.focus();
+        }
+        
+        // Cancel edit mode
+        function cancelEdit() {
+            selectedFieldIndex = null;
+            isEditMode = false;
+            
+            // Clear form
+            fieldNameInput.value = '';
+            fieldTypeSelect.value = 'text';
+            fieldWidthInput.value = 150;
+            fieldHeightInput.value = 20;
+            
+            // Show add button, hide update/cancel buttons
+            addFieldBtn.style.display = 'block';
+            updateFieldBtn.style.display = 'none';
+            cancelEditBtn.style.display = 'none';
+            
+            renderFields();
+        }
+        
+        // Update field
+        function updateField() {
+            if (selectedFieldIndex === null) return;
+            
+            const name = fieldNameInput.value.trim();
+            if (!name) {
+                alert('Please enter a field name');
+                fieldNameInput.focus();
+                return;
+            }
+            
+            const type = fieldTypeSelect.value;
+            const pixelWidth = parseInt(fieldWidthInput.value);
+            const pixelHeight = parseInt(fieldHeightInput.value);
+            
+            // Update field properties
+            fields[selectedFieldIndex].name = name;
+            fields[selectedFieldIndex].type = type;
+            fields[selectedFieldIndex].pixelWidth = pixelWidth;
+            fields[selectedFieldIndex].pixelHeight = pixelHeight;
+            fields[selectedFieldIndex].width = Math.round(pixelWidth * (PDF_WIDTH_PT / imageWidth));
+            fields[selectedFieldIndex].height = Math.round(pixelHeight * (PDF_HEIGHT_PT / imageHeight));
+            
+            renderFields();
+            updateFieldList();
+            cancelEdit();
+        }
+        
+        // Drag and drop functionality
+        let draggedFieldIndex = null;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        
+        function makeDraggable(overlay, index) {
+            let isDragging = false;
+            let startX, startY, initialLeft, initialTop;
+            let hasMoved = false;
+            
+            overlay.addEventListener('mousedown', (e) => {
+                e.stopPropagation(); // Prevent click from bubbling to PDF container
+                isDragging = true;
+                hasMoved = false;
+                draggedFieldIndex = index;
+                
+                startX = e.clientX;
+                startY = e.clientY;
+                
+                const rect = overlay.getBoundingClientRect();
+                initialLeft = rect.left - pdfImage.getBoundingClientRect().left;
+                initialTop = rect.top - pdfImage.getBoundingClientRect().top;
+                
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+            });
+            
+            // Double-click to edit
+            overlay.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                selectField(index);
+            });
+            
+            function onMouseMove(e) {
+                if (!isDragging) return;
+                
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                
+                // Check if actually moved (not just a click)
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+                    hasMoved = true;
+                    overlay.classList.add('dragging');
+                }
+                
+                const newLeft = initialLeft + dx;
+                const newTop = initialTop + dy;
+                
+                overlay.style.left = `${newLeft}px`;
+                overlay.style.top = `${newTop}px`;
+            }
+            
+            function onMouseUp(e) {
+                if (!isDragging) return;
+                
+                isDragging = false;
+                overlay.classList.remove('dragging');
+                
+                if (hasMoved) {
+                    // Update field position
+                    const rect = overlay.getBoundingClientRect();
+                    const pdfRect = pdfImage.getBoundingClientRect();
+                    const newX = rect.left - pdfRect.left;
+                    const newY = rect.top - pdfRect.top;
+                    
+                    // Convert to PDF coords - remember PDF uses bottom-left corner
+                    const bottomLeftPixelY = newY + fields[index].pixelHeight;
+                    const pdfCoords = pixelToPdfCoords(newX, bottomLeftPixelY);
+                    
+                    fields[index].pixelX = newX;
+                    fields[index].pixelY = newY;
+                    fields[index].x = pdfCoords.x;
+                    fields[index].y = pdfCoords.y;
+                    
+                    console.log(`Moved ${fields[index].name} to PDF coords (${pdfCoords.x}, ${pdfCoords.y})`);
+                } else {
+                    // Just a click - select the field
+                    selectField(index);
+                }
+                
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+        }
+        
+        // Render fields as overlays
+        function renderFields() {
+            // Remove existing overlays
+            document.querySelectorAll('.field-overlay').forEach(el => el.remove());
+            
+            // Add new overlays
+            fields.forEach((field, index) => {
+                const overlay = document.createElement('div');
+                overlay.className = 'field-overlay';
+                overlay.style.left = `${field.pixelX}px`;
+                overlay.style.top = `${field.pixelY}px`;
+                overlay.style.width = `${field.pixelWidth}px`;
+                overlay.style.height = `${field.pixelHeight}px`;
+                overlay.textContent = field.name;
+                overlay.title = `${field.name} - Click to select, drag to move, double-click to edit`;
+                
+                // Highlight if selected
+                if (index === selectedFieldIndex) {
+                    overlay.classList.add('selected');
+                }
+                
+                // Make draggable
+                makeDraggable(overlay, index);
+                
+                pdfContainer.appendChild(overlay);
+            });
+        }
+        
+        // Update field list
+        function updateFieldList() {
+            const listDiv = document.getElementById('fieldList');
+            if (fields.length === 0) {
+                listDiv.innerHTML = '<div style="color: #888; text-align: center;">No fields yet</div>';
+                return;
+            }
+            
+            listDiv.innerHTML = fields.map((field, index) => `
+                <div class="field-item" style="${index === selectedFieldIndex ? 'background: #3a3a3a; border-left: 3px solid #ffd700;' : ''}">
+                    <span>${field.name} (${field.type})</span>
+                    <button onclick="removeField(${index})">✕</button>
+                </div>
+            `).join('');
+        }
+        
+        // Remove specific field
+        window.removeField = function(index) {
+            fields.splice(index, 1);
+            
+            // Cancel edit mode if we were editing this field
+            if (selectedFieldIndex === index) {
+                cancelEdit();
+            } else if (selectedFieldIndex !== null && selectedFieldIndex > index) {
+                selectedFieldIndex--;
+            }
+            
+            renderFields();
+            updateFieldList();
+        };
+        
+        // Remove last field
+        document.getElementById('clearLastBtn').addEventListener('click', () => {
+            if (fields.length > 0) {
+                fields.pop();
+                
+                // Cancel edit mode if needed
+                if (selectedFieldIndex === fields.length) {
+                    cancelEdit();
+                }
+                
+                renderFields();
+                updateFieldList();
+            }
+        });
+        
+        // Clear all fields
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+            if (confirm('Clear all fields?')) {
+                fields.length = 0;
+                cancelEdit();
+                renderFields();
+                updateFieldList();
+            }
+        });
+        
+        // Export Python code
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            if (fields.length === 0) {
+                alert('No fields to export. Add some fields first!');
+                return;
+            }
+            
+            let code = '# Add these lines to your convert_to_fillable.py script:\n\n';
+            
+            fields.forEach(field => {
+                if (field.type === 'checkbox') {
+                    code += `form_builder.create_checkbox(0, "${field.name}", ${field.x}, ${field.y}, ${field.height})\n`;
+                } else if (field.type === 'multiline') {
+                    code += `form_builder.create_text_field(0, "${field.name}", ${field.x}, ${field.y}, ${field.width}, ${field.height}, multiline=True)\n`;
+                } else {
+                    code += `form_builder.create_text_field(0, "${field.name}", ${field.x}, ${field.y}, ${field.width}, ${field.height})\n`;
+                }
+            });
+            
+            // Copy to clipboard
+            navigator.clipboard.writeText(code).then(() => {
+                alert('Python code copied to clipboard!');
+                console.log(code);
+            }).catch(() => {
+                // Fallback: show in alert
+                prompt('Copy this code:', code);
+            });
+        });
+        
+        // Update height when type changes
+        fieldTypeSelect.addEventListener('change', () => {
+            if (fieldTypeSelect.value === 'checkbox') {
+                fieldWidthInput.value = 15;
+                fieldHeightInput.value = 15;
+            } else if (fieldTypeSelect.value === 'multiline') {
+                fieldHeightInput.value = 60;
+            } else {
+                fieldHeightInput.value = 20;
+            }
+        });
+    </script>
+</body>
+</html>
+
